@@ -1,0 +1,2 @@
+# cluster admin credentials: never in the repository
+kubeconfig

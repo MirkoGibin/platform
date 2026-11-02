@@ -1,0 +1,26 @@
+# Brings every machine in the inventory to the described state. It can be run
+# again at any time: it only redoes what is not already in place.
+#
+#   ansible-playbook -i inventory.yml site.yml -K
+
+- name: Base machine configuration
+  hosts: all
+  become: true
+  roles:
+    - base
+
+- name: k3s - server node
+  hosts: k3s_server
+  become: true
+  roles:
+    - role: k3s
+      vars:
+        k3s_role: server
+
+- name: k3s - agent nodes
+  hosts: k3s_agent
+  become: true
+  roles:
+    - role: k3s
+      vars:
+        k3s_role: agent
