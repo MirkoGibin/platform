@@ -13,3 +13,9 @@ lan_cidr: "192.168.1.0/24"
 # k3s internal networks (default values, do not change them unless k3s changes).
 k3s_pod_cidr: "10.42.0.0/16"
 k3s_service_cidr: "10.43.0.0/16"
+
+# Hosted systems: each gets an isolated namespace with this name. Removing a
+# name does not delete its namespace.
+systems:
+  - are-you-late
+  - scp

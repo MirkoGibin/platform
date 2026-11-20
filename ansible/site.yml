@@ -24,3 +24,9 @@
     - role: k3s
       vars:
         k3s_role: agent
+
+- name: Namespaces of the hosted systems
+  hosts: k3s_server
+  become: true
+  roles:
+    - namespaces
