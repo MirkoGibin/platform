@@ -7,9 +7,9 @@
     cmd: k3s kubectl apply -f -
     stdin: "{{ lookup('ansible.builtin.template', 'namespace.yaml.j2') }}"
   loop: '{{ systems }}'
-  register: namespace_apply
+  register: namespaces_apply
   changed_when: >-
-    namespace_apply.stdout_lines
+    namespaces_apply.stdout_lines
     | reject('search', ' unchanged$')
     | list | length > 0
   when: not ansible_check_mode

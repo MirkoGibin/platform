@@ -9,7 +9,7 @@
   roles:
     - base
 
-- name: k3s - server node
+- name: Server node - k3s
   hosts: k3s_server
   become: true
   roles:
@@ -17,7 +17,7 @@
       vars:
         k3s_role: server
 
-- name: k3s - agent nodes
+- name: Agent nodes - k3s
   hosts: k3s_agent
   become: true
   roles:

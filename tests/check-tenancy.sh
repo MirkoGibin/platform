@@ -47,6 +47,8 @@ report() { # report <PASS|FAIL> <description>
 # nothing.
 check() {
   local description=$1 expect=$2 ns=$3 url=$4 result
+  # $1 is expanded by the client pod's shell, not here: single quotes intended.
+  # shellcheck disable=SC2016
   if kubectl run "tenancy-check-client-$RANDOM" -n "$ns" \
       --image="$client_image" --restart=Never --rm -i --quiet \
       --pod-running-timeout=2m --command -- \
