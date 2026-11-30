@@ -1,0 +1,25 @@
+# Lint of the Ansible tree and the shell scripts, on every pull request and on
+# main. Required by the ruleset on main (check name: "lint").
+#
+# ansible-lint also runs the playbook syntax check (rule syntax-check).
+# shellcheck is preinstalled on the runner.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: ansible-lint
+        uses: ansible/ansible-lint@v26
+      - name: shellcheck
+        run: git ls-files -z '*.sh' | xargs -0 -r shellcheck
