@@ -1,2 +1,5 @@
 # cluster admin credentials: never in the repository
 kubeconfig
+
+# ansible-lint cache: collections it installs for the syntax check
+.ansible/
