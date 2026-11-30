@@ -1,0 +1,90 @@
+# platform: design
+
+How the node and the cluster are set up today. Why they are set up this way is in the decision records in [`adr/`](adr/); how they came to be is in the issues and in git. How to install a node and run the playbook is in the [README](../README.md).
+
+## 1. Goal
+
+`platform` describes the node and the k3s cluster and brings them to the described state. It gives each hosted system, or tenant, an isolated namespace. All it knows about a system is its name: decisions, manifests, secrets and data of a system live in that system's repository ([ADR-0001](adr/0001-multi-system-cluster.md)). What a system can expect from the cluster, and what it must do in return, is in [`tenants.md`](tenants.md).
+
+## 2. Overview
+
+```
+workstation (any Linux machine)                home network only
+  ansible-playbook site.yml  ── SSH ──►  node (Ubuntu Server, k3s server)
+  kubectl                    ── 6443 ─►    ├── kube-system: Traefik, CoreDNS, local-path, metrics-server
+                                           ├── are-you-late   (namespace + isolate-namespace)
+                                           └── scp            (namespace + isolate-namespace)
+```
+
+There is one node, which is both the k3s server and the only place where workloads run. The playbook runs from the workstation and reaches the node over SSH. `kubectl` uses the admin kubeconfig that the playbook saves on the workstation.
+
+## 3. The playbook
+
+`ansible/site.yml` runs four plays, in this order:
+
+| Play | Hosts | Role |
+|---|---|---|
+| Base machine configuration | all | `base` |
+| Server node - k3s | `k3s_server` | `k3s`, as server |
+| Agent nodes - k3s | `k3s_agent` (none today) | `k3s`, as agent |
+| Namespaces of the hosted systems | `k3s_server` | `namespaces` |
+
+The machines are listed in `ansible/inventory.yml`; the settings are in `ansible/group_vars/all.yml`; the collections the playbook needs are in `ansible/requirements.yml`. Every run brings the node back to the described state and changes nothing when it is already there. Tasks that need k3s installed are skipped under `--check`, so a dry run works on any node.
+
+The SSH settings file on the node, `10-scp.conf`, has an older name, kept to avoid a change with no benefit.
+
+## 4. The node (role `base`)
+
+- Base packages: `curl`, `ufw`, `unattended-upgrades`.
+- The machine is a laptop used as a server: the lid switch is ignored, and suspend and hibernation are masked.
+- Security updates are installed automatically.
+- SSH accepts keys only, and no root login. The role stops before disabling passwords if the user has no authorized key, to avoid a lockout.
+- Firewall (`ufw`), default deny on incoming traffic:
+
+| Allowed | From |
+|---|---|
+| SSH (22), Kubernetes API (6443), HTTP and HTTPS (80, 443) | home network |
+| kubelet (10250/tcp) and flannel VXLAN (8472/udp), for other nodes | home network |
+| everything | the pod and service networks of k3s (`10.42.0.0/16`, `10.43.0.0/16`) |
+
+## 5. The cluster (role `k3s`)
+
+- k3s is installed with the official install script at the version pinned in `k3s_version`. A run installs or upgrades k3s only when the installed version differs, so upgrading means changing the version and running the playbook.
+- The server's certificate also covers the node's address, and the server's kubeconfig is readable by root only.
+- The playbook copies the admin kubeconfig to the workstation (`kubeconfig_path`, mode 0600), pointing at the node's address instead of `127.0.0.1`.
+- Agent nodes join with the server's token, read from the server at run time and never written to the workstation. The install task does not log it.
+- k3s brings Traefik as Ingress controller, `local-path` as default storage class (volumes are directories on the node's disk, deleted with their claim), CoreDNS and metrics-server. They run with their k3s defaults.
+
+## 6. Tenants (role `namespaces`)
+
+The `systems` list in `group_vars/all.yml` holds the tenants' names. For each name, the role applies on the server node, with `k3s kubectl apply` and the manifest on stdin:
+
+- the Namespace with that name;
+- the NetworkPolicy `isolate-namespace`: all pods of the namespace accept ingress only from the same namespace and from `kube-system`. Egress is not limited ([ADR-0003](adr/0003-namespace-isolation-on-ingress-only.md)).
+
+The role reports a change only when `kubectl` changes an object. It never deletes: a name removed from the list leaves its namespace and data in place ([ADR-0004](adr/0004-the-playbook-never-deletes-a-namespace.md)).
+
+Running the manifest through `kubectl` on the node needs no Kubernetes libraries on either machine and uses the node's own admin credentials.
+
+The rules for tenants are a convention while there is one admin kubeconfig. The direction to enforce them is Argo CD, with one project per system ([ADR-0002](adr/0002-gitops-direction.md)), which is not installed yet.
+
+## 7. Changes and status
+
+A change reaches the node in two steps: it merges to `main` through a pull request, then the owner runs the playbook from the workstation, because the cluster API and SSH are reachable from the home network only. The "Status" table in the README records the k3s version, the date of the last playbook run and the namespaces present. It does not describe what runs inside the namespaces. Work still to do lives in this repository's issues.
+
+## 8. Verification
+
+| What | How |
+|---|---|
+| Syntax and style | the `lint` check on every pull request: `ansible-lint`, which includes the playbook syntax check, and `shellcheck` |
+| What a run would change | `ansible-playbook -i inventory.yml site.yml -K --check --diff`, by the owner |
+| Idempotence | a second real run reports `changed=0` |
+| Isolation and egress | `tests/check-tenancy.sh <namespace-a> <namespace-b>`: a pod in A reaches a server in A, a pod in B does not, and a pod in A completes an HTTPS request to the internet. Its pods are removed on exit |
+
+## 9. Known limits
+
+- **One node:** if the machine stops, every system stops.
+- **No backups:** volumes live only on the node's disk. Backups must exist before a system keeps data that matters.
+- **No ResourceQuota:** a system that ignores the per-pod limits asked in `tenants.md` can slow down the others.
+- **One admin kubeconfig:** the tenant rules are not enforced (section 6).
+- **Open egress:** a pod can reach the home network ([ADR-0003](adr/0003-namespace-isolation-on-ingress-only.md)).
