@@ -36,11 +36,10 @@ Any Linux machine works. It needs:
 
 - Ansible and an SSH client, from the distribution's packages;
 - `kubectl`, with the client version aligned with k3s;
-- the `community.general` collection, for the `ufw` module:
+- the collections listed in `ansible/requirements.yml` (`community.general`, for the `ufw` module):
 
 ```bash
-ansible-galaxy collection list community.general \
-  || ansible-galaxy collection install community.general
+ansible-galaxy collection install -r ansible/requirements.yml
 ```
 
 - an SSH key in the home directory, copied to the node:
