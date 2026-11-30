@@ -8,9 +8,9 @@ Rebuilding a node takes four steps: install Ubuntu Server, run the playbook, dep
 
 | Item | Value |
 |---|---|
-| k3s version | |
-| Last playbook run | |
-| Namespaces | |
+| k3s version | `v1.37.1+k3s1` |
+| Last playbook run | 2026-11-20 |
+| Namespaces | `are-you-late`, `scp` |
 
 ## 1. Install Ubuntu Server (by hand, once per machine)
 
