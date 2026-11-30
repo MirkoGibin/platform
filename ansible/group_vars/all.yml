@@ -1,0 +1,21 @@
+# k3s version, pinned so that all nodes run the same one.
+# Pick the latest stable from https://github.com/k3s-io/k3s/releases
+# (format: v1.xx.y+k3s1) and write it here.
+k3s_version: "v1.37.1+k3s1"
+
+# Where to save the cluster credentials on the workstation. Keep it in the home
+# directory, on a filesystem that enforces 0600 permissions.
+kubeconfig_path: "{{ lookup('ansible.builtin.env', 'HOME') }}/.kube/config"
+
+# Home network: SSH, the Kubernetes API and Ingress are reachable only from here.
+lan_cidr: "192.168.1.0/24"
+
+# k3s internal networks (default values, do not change them unless k3s changes).
+k3s_pod_cidr: "10.42.0.0/16"
+k3s_service_cidr: "10.43.0.0/16"
+
+# Hosted systems: each gets an isolated namespace with this name. Removing a
+# name does not delete its namespace.
+systems:
+  - are-you-late
+  - scp

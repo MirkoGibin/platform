@@ -1,0 +1,19 @@
+# List of machines. To add a node: one entry under k3s_agent.
+all:
+  vars:
+    ansible_user: jak            # user created while installing Ubuntu
+    # fixed Python interpreter on the server: avoids the "interpreter discovery" warning
+    ansible_python_interpreter: /usr/bin/python3
+    # Ubuntu 25.10+ ships sudo-rs by default, whose password prompt Ansible does
+    # not recognise (timeout "waiting for privilege escalation prompt").
+    # Use traditional sudo, which Ubuntu keeps installed as sudo.ws.
+    ansible_become_exe: /usr/bin/sudo.ws
+  children:
+    k3s_server:
+      hosts:
+        scp-jak:
+          ansible_host: 192.168.1.198
+    k3s_agent:
+      hosts: {}
+        # scp-node2:
+        #   ansible_host: 192.168.1.51

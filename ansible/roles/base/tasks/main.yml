@@ -1,0 +1,105 @@
+- name: Base packages
+  ansible.builtin.apt:
+    name:
+      - curl
+      - ufw
+      - unattended-upgrades
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+# --- Laptop used as a server: it must never suspend ---------------------------
+
+- name: Ignore the lid switch
+  ansible.builtin.lineinfile:
+    path: /etc/systemd/logind.conf
+    regexp: '^#?{{ item }}='
+    line: '{{ item }}=ignore'
+  loop:
+    - HandleLidSwitch
+    - HandleLidSwitchExternalPower
+    - HandleLidSwitchDocked
+  notify: Restart logind
+
+- name: Disable suspend and hibernation
+  ansible.builtin.systemd:
+    name: '{{ item }}'
+    masked: true
+  loop:
+    - sleep.target
+    - suspend.target
+    - hibernate.target
+    - hybrid-sleep.target
+
+# --- Automatic security updates ------------------------------------------------
+
+- name: Enable automatic security updates
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    mode: '0644'
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+
+# --- SSH with keys only --------------------------------------------------------
+
+- name: Check that an authorized SSH key exists
+  ansible.builtin.stat:
+    path: '/home/{{ ansible_user }}/.ssh/authorized_keys'
+  register: base_authorized_keys
+
+- name: Stop if the key is missing (avoids locking yourself out)
+  ansible.builtin.assert:
+    that:
+      - base_authorized_keys.stat.exists
+      - base_authorized_keys.stat.size > 0
+    fail_msg: >-
+      No authorized SSH key for {{ ansible_user }}: copy one with
+      ssh-copy-id before disabling password login.
+
+- name: Disable SSH password login
+  ansible.builtin.copy:
+    dest: /etc/ssh/sshd_config.d/10-scp.conf
+    mode: '0644'
+    content: |
+      PasswordAuthentication no
+      PermitRootLogin no
+  notify: Restart ssh
+
+# --- Firewall ------------------------------------------------------------------
+
+- name: Firewall - SSH, Kubernetes API and Ingress from the home network only
+  community.general.ufw:
+    rule: allow
+    src: '{{ lan_cidr }}'
+    port: '{{ item }}'
+    proto: tcp
+  loop:
+    - '22'
+    - '6443'
+    - '80'
+    - '443'
+
+- name: Firewall - traffic between cluster nodes (kubelet and flannel network)
+  community.general.ufw:
+    rule: allow
+    src: '{{ lan_cidr }}'
+    port: '{{ item.port }}'
+    proto: '{{ item.proto }}'
+  loop:
+    - { port: '10250', proto: tcp }
+    - { port: '8472', proto: udp }
+
+- name: Firewall - k3s internal networks (pods and services)
+  community.general.ufw:
+    rule: allow
+    src: '{{ item }}'
+  loop:
+    - '{{ k3s_pod_cidr }}'
+    - '{{ k3s_service_cidr }}'
+
+- name: Firewall - enable, blocking all other incoming traffic
+  community.general.ufw:
+    state: enabled
+    policy: deny
+    direction: incoming
