@@ -1,0 +1,6 @@
+# Internal networks of k3s, which the firewall must let through. They are
+# constants, not settings: the k3s role installs k3s with these built-in values,
+# so changing them here alone would only break the firewall rules.
+---
+base_pod_cidr: "10.42.0.0/16"
+base_service_cidr: "10.43.0.0/16"

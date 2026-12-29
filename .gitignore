@@ -3,3 +3,8 @@ kubeconfig
 
 # ansible-lint cache: collections it installs for the syntax check
 .ansible/
+
+# personal configuration: it belongs outside the repository; ignored here in
+# case someone copies the example next to it
+/ansible/inventory/
+/ansible/inventory.yml

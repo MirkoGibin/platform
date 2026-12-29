@@ -3,8 +3,8 @@
     that:
       - k3s_version is match('^v[0-9]+\.[0-9]+\.[0-9]+\+k3s[0-9]+$')
     fail_msg: >-
-      Set k3s_version in group_vars/all.yml (format example:
-      v1.xx.y+k3s1), choosing it from https://github.com/k3s-io/k3s/releases
+      k3s_version is not valid. Format: v1.xx.y+k3s1, chosen from
+      https://github.com/k3s-io/k3s/releases
 
 - name: Download the k3s install script
   ansible.builtin.get_url:
@@ -50,7 +50,7 @@
 
 - name: Create the kubeconfig directory on the workstation
   ansible.builtin.file:
-    path: '{{ kubeconfig_path | dirname }}'
+    path: '{{ k3s_kubeconfig_path | dirname }}'
     state: directory
     mode: '0750'
   delegate_to: localhost
@@ -59,7 +59,7 @@
 
 - name: Save the kubeconfig on the workstation
   ansible.builtin.copy:
-    dest: '{{ kubeconfig_path }}'
+    dest: '{{ k3s_kubeconfig_path }}'
     mode: '0600'
     content: >-
       {{ k3s_kubeconfig.content | b64decode

@@ -1,0 +1,9 @@
+# Defaults of the k3s role. A user's configuration can override them.
+---
+# Pinned so that all nodes run the same version. To upgrade, pick the latest
+# stable from https://github.com/k3s-io/k3s/releases (format: v1.xx.y+k3s1).
+k3s_version: "v1.37.1+k3s1"
+
+# Where to save the cluster credentials on the workstation. Keep it in the home
+# directory, on a filesystem that enforces 0600 permissions.
+k3s_kubeconfig_path: "{{ lookup('ansible.builtin.env', 'HOME') }}/.kube/config"
