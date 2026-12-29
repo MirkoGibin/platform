@@ -54,7 +54,7 @@ mkdir -p ~/.config/homelab && cp -r ansible/inventory.example ~/.config/homelab/
 
 Then edit the copy. The comments in the files explain each value:
 
-- `hosts.yml`: address and user of each machine. The name written here is only an Ansible label: the node's name in the cluster is the machine's name.
+- `hosts.yml`: address and user of each machine, and whether it is a laptop. The name written here is only an Ansible label: the node's name in the cluster is the machine's name.
 - `group_vars/all.yml`: the home network and the list of hosted systems, both required. You can also override the k3s version and the kubeconfig path.
 
 The folder holds no secrets, but it is the only copy of your settings: **keep a backup of it**.
@@ -96,7 +96,7 @@ Every playbook run overwrites this file. If you use other clusters in the future
 
 **Role `base`** (all machines)
 - base packages;
-- lid switch ignored, suspend and hibernation disabled;
+- on a laptop (`base_laptop: true`), lid switch ignored, suspend and hibernation disabled;
 - automatic security updates;
 - SSH with keys only (it stops if the key has not been copied, to avoid locking yourself out);
 - firewall: SSH, the Kubernetes API and Ingress reachable only from the home network.

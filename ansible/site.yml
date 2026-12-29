@@ -30,6 +30,13 @@
           lan_cidr still has the value of the example. Set it to your home
           network, or the firewall would cut you off from the node.
 
+    - name: Stop if base_laptop is not true or false (a laptop could suspend)
+      ansible.builtin.assert:
+        that: base_laptop | default(false) is boolean
+        fail_msg: >-
+          base_laptop must be true or false, without quotes. See
+          ansible/inventory.example/hosts.yml.
+
 - name: Base machine configuration
   hosts: all
   become: true

@@ -24,30 +24,29 @@ There is one node, which is both the k3s server and the only place where workloa
 
 | Play | Hosts | Role |
 |---|---|---|
-| Check the configuration | all | none: it stops when a required value is missing, before connecting to a node |
+| Check the configuration | all | none: it stops when a required value is missing or a value is not valid, before connecting to a node |
 | Base machine configuration | all | `base` |
 | Server node - k3s | `k3s_server` | `k3s`, as server |
 | Agent nodes - k3s | `k3s_agent` (none today) | `k3s`, as agent |
 | Namespaces of the hosted systems | `k3s_server` | `namespaces` |
 
-The values come from three places:
+The values come from four places:
 
 | Where | What |
 |---|---|
 | Configuration of the installation, a folder outside the repository copied from `ansible/inventory.example/` | machines, login user, home network range (`lan_cidr`), hosted systems (`systems`); it can also override the defaults |
 | `ansible/roles/k3s/defaults/` | k3s version, where the kubeconfig is saved |
+| `ansible/roles/base/defaults/` | whether the machine is a laptop (`base_laptop`), off by default |
 | `ansible/roles/base/vars/` | the internal networks of k3s: constants, not settings |
 
 None of them holds a secret. SSH keys, the `sudo` password, the kubeconfig and the k3s join token stay on the machines, and each system creates its own Kubernetes Secrets. The collections the playbook needs are in `ansible/requirements.yml`. Every run brings the node back to the described state and changes nothing when it is already there. Tasks that need k3s installed are skipped under `--check`, so a dry run works on any node.
 
-The SSH settings file on the node, `10-scp.conf`, has an older name, kept to avoid a change with no benefit.
-
 ## 4. The node (role `base`)
 
 - Base packages: `curl`, `ufw`, `unattended-upgrades`.
-- The machine is a laptop used as a server: the lid switch is ignored, and suspend and hibernation are masked.
+- On a machine with `base_laptop: true`, a laptop used as a server, the lid switch is ignored, and suspend and hibernation are masked. Turning the setting off later does not undo this.
 - Security updates are installed automatically.
-- SSH accepts keys only, and no root login. The role stops before disabling passwords if the user has no authorized key, to avoid a lockout.
+- SSH accepts keys only, and no root login (`/etc/ssh/sshd_config.d/10-platform.conf`). The role stops before disabling passwords if the user has no authorized key, to avoid a lockout.
 - Firewall (`ufw`), default deny on incoming traffic:
 
 | Allowed | From |

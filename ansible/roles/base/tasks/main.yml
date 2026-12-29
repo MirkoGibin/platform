@@ -9,8 +9,10 @@
     cache_valid_time: 3600
 
 # --- Laptop used as a server: it must never suspend ---------------------------
+# Only with base_laptop. Turning it off later does not undo these settings.
 
 - name: Ignore the lid switch
+  when: base_laptop
   ansible.builtin.lineinfile:
     path: /etc/systemd/logind.conf
     regexp: '^#?{{ item }}='
@@ -22,6 +24,7 @@
   notify: Restart logind
 
 - name: Disable suspend and hibernation
+  when: base_laptop
   ansible.builtin.systemd:
     name: '{{ item }}'
     masked: true
@@ -57,13 +60,22 @@
       No authorized SSH key for {{ ansible_user }}: copy one with
       ssh-copy-id before disabling password login.
 
+# sshd keeps the first value it reads, in file name order: 10- comes before the
+# files of the distribution, such as 50-cloud-init.conf.
 - name: Disable SSH password login
   ansible.builtin.copy:
-    dest: /etc/ssh/sshd_config.d/10-scp.conf
+    dest: /etc/ssh/sshd_config.d/10-platform.conf
     mode: '0644'
     content: |
       PasswordAuthentication no
       PermitRootLogin no
+  notify: Restart ssh
+
+# After the new file is in place, so that password login is never enabled again.
+- name: Remove the SSH settings file with the former name
+  ansible.builtin.file:
+    path: /etc/ssh/sshd_config.d/10-scp.conf
+    state: absent
   notify: Restart ssh
 
 # --- Firewall ------------------------------------------------------------------

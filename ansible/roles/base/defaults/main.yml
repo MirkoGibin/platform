@@ -1,0 +1,4 @@
+# Defaults of the base role. A user's configuration can override them.
+---
+# true on a laptop used as a server: it must keep running with the lid closed.
+base_laptop: false
