@@ -2,7 +2,7 @@
 
 Describes the node and the k3s cluster and brings them to the desired state. It gives each hosted system an isolated namespace.
 
-Design: [docs/superpowers/specs/2026-11-02-shared-cluster-design.md](docs/superpowers/specs/2026-11-02-shared-cluster-design.md). Decisions: [docs/adr/](docs/adr/).
+Design: [docs/design.md](docs/design.md). Decisions: [docs/adr/](docs/adr/).
 
 ## Rules
 
