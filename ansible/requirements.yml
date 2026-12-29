@@ -1,6 +1,19 @@
 # Collections the playbook needs, installed on the workstation with:
 #
 #   ansible-galaxy collection install -r ansible/requirements.yml
+#
+# They come from their git repositories, pinned to the commit of a release, so
+# that installing them does not depend on Ansible Galaxy. To update one, change
+# its commit and the version next to it. The dependency must be listed too:
+# otherwise it is looked up on Galaxy. Its accepted versions are in the
+# galaxy.yml of the community.general release.
 ---
 collections:
-  - name: community.general # ufw module, used by the base role
+  # community.general: ufw module, used by the base role
+  - name: https://github.com/ansible-collections/community.general.git
+    type: git
+    version: bfe334c57c3962b6660bfdad1b589cc04223e58a # 14.0.1
+  # community.library_inventory_filtering_v1: dependency of community.general
+  - name: https://github.com/ansible-collections/community.library_inventory_filtering.git
+    type: git
+    version: 5f70dd8678885157cb186e8b64382a30cab3e12f # 1.1.5
