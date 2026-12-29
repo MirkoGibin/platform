@@ -1,0 +1,91 @@
+- name: Check that the k3s version has been set
+  ansible.builtin.assert:
+    that:
+      - k3s_version is match('^v[0-9]+\.[0-9]+\.[0-9]+\+k3s[0-9]+$')
+    fail_msg: >-
+      Set k3s_version in group_vars/all.yml (format example:
+      v1.xx.y+k3s1), choosing it from https://github.com/k3s-io/k3s/releases
+
+- name: Download the k3s install script
+  ansible.builtin.get_url:
+    url: https://get.k3s.io
+    dest: /usr/local/bin/k3s-install.sh
+    mode: '0755'
+
+- name: Read the installed k3s version
+  ansible.builtin.command: k3s --version
+  register: k3s_installed
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+# --- Server node ---------------------------------------------------------------
+
+- name: Install or upgrade k3s (server)
+  ansible.builtin.command: /usr/local/bin/k3s-install.sh
+  environment:
+    INSTALL_K3S_VERSION: '{{ k3s_version }}'
+    INSTALL_K3S_EXEC: 'server --tls-san {{ ansible_host }} --write-kubeconfig-mode 0600'
+  when:
+    - k3s_role == 'server'
+    - k3s_version not in (k3s_installed.stdout | default(''))
+  changed_when: true
+
+- name: Wait for the server node to be ready
+  ansible.builtin.command: k3s kubectl get nodes
+  register: k3s_nodes
+  until: k3s_nodes.rc == 0 and ' Ready' in k3s_nodes.stdout
+  retries: 30
+  delay: 5
+  changed_when: false
+  when:
+    - k3s_role == 'server'
+    - not ansible_check_mode
+
+- name: Read the kubeconfig from the server
+  ansible.builtin.slurp:
+    src: /etc/rancher/k3s/k3s.yaml
+  register: k3s_kubeconfig
+  when: k3s_role == 'server'
+
+- name: Create the kubeconfig directory on the workstation
+  ansible.builtin.file:
+    path: '{{ kubeconfig_path | dirname }}'
+    state: directory
+    mode: '0750'
+  delegate_to: localhost
+  become: false
+  when: k3s_role == 'server'
+
+- name: Save the kubeconfig on the workstation
+  ansible.builtin.copy:
+    dest: '{{ kubeconfig_path }}'
+    mode: '0600'
+    content: >-
+      {{ k3s_kubeconfig.content | b64decode
+         | replace('https://127.0.0.1:6443', 'https://' ~ ansible_host ~ ':6443') }}
+  delegate_to: localhost
+  become: false
+  when: k3s_role == 'server'
+
+# --- Agent nodes ---------------------------------------------------------------
+
+- name: Read the join token from the server
+  ansible.builtin.slurp:
+    src: /var/lib/rancher/k3s/server/node-token
+  register: k3s_token
+  delegate_to: "{{ groups['k3s_server'][0] }}"
+  when: k3s_role == 'agent'
+
+- name: Install or upgrade k3s (agent)
+  ansible.builtin.command: /usr/local/bin/k3s-install.sh
+  environment:
+    INSTALL_K3S_VERSION: '{{ k3s_version }}'
+    INSTALL_K3S_EXEC: agent
+    K3S_URL: "https://{{ hostvars[groups['k3s_server'][0]].ansible_host }}:6443"
+    K3S_TOKEN: '{{ k3s_token.content | b64decode | trim }}'
+  when:
+    - k3s_role == 'agent'
+    - k3s_version not in (k3s_installed.stdout | default(''))
+  changed_when: true
+  no_log: true

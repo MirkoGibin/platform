@@ -1,0 +1,5 @@
+# ansible-lint settings, used locally and by the "lint" check in CI.
+---
+# The Ansible tree is in ansible/: ansible-lint installs the collections listed
+# in ansible/requirements.yml from there, so the syntax check can resolve them.
+project_dir: ansible

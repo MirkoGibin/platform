@@ -1,0 +1,29 @@
+# Contract with the hosted systems
+
+The cluster hosts several independent systems, called tenants. This repository owns the node, k3s and one namespace per tenant, and knows only each tenant's name. Everything inside a namespace belongs to that tenant's own repository. Why: [ADR-0001](adr/0001-multi-system-cluster.md).
+
+## What the platform offers
+
+- **One namespace per system,** named after it, with the NetworkPolicy `isolate-namespace`: pods accept ingress only from their own namespace and from `kube-system`, which hosts the Ingress controller. Egress is not limited.
+- **k3s** at the version pinned in [`ansible/group_vars/all.yml`](../ansible/group_vars/all.yml). The running version is in the README's "Status" table.
+- **Traefik as Ingress,** reachable from the home network only.
+- **`local-path` storage:** volumes are directories on the node's disk. There are no backups.
+- **Egress to the internet** from every pod.
+- **Access to the Kubernetes API** from the home network.
+
+## What the platform asks of each system
+
+- Create objects only in its own namespace, and no cluster-scoped objects.
+- Do not create the namespace. To get one, open an issue in this repository, which adds the name to the `systems` list.
+- Declare CPU and memory limits for every pod. There is no ResourceQuota yet, so a pod without limits can slow down every other system.
+- Bring its own secrets and its own deploy. The platform does not know about either.
+
+Removing a name from the list does not delete its namespace. Deleting a namespace also deletes the system's data, so it is a manual and deliberate operation.
+
+## Known behaviour
+
+**A new pod's first connections may be refused.** For its first few seconds, the network policy controller may reject a new pod's traffic to pods in an isolated namespace, including its own. Retry connections made at startup, with a short backoff, instead of failing on the first refusal. Connections to the internet are not affected, as egress is not limited.
+
+## Known limit
+
+While there is a single admin kubeconfig, the requests above are a convention, not an enforced permission: any holder of the kubeconfig can act in every namespace. [ADR-0002](adr/0002-gitops-direction.md) sets the direction that enforces them, with one Argo CD project per system.

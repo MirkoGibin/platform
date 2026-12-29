@@ -1,0 +1,6 @@
+# Collections the playbook needs, installed on the workstation with:
+#
+#   ansible-galaxy collection install -r ansible/requirements.yml
+---
+collections:
+  - name: community.general # ufw module, used by the base role

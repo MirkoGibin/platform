@@ -1,0 +1,23 @@
+# Namespace of one hosted system. Its pods accept ingress only from the same
+# namespace and from kube-system, which hosts the Ingress controller.
+# Egress is not limited.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ item }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: isolate-namespace
+  namespace: {{ item }}
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector: {}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
