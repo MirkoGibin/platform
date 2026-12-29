@@ -12,7 +12,11 @@ systems:
 
 # Optional. The k3s version, the same on every node. The default is the version
 # this repository was last checked with (ansible/roles/k3s/defaults/main.yml).
+# Another version also needs the sha256 of its install script: the same file
+# says how to get it.
 # k3s_version: "v1.xx.y+k3s1"
+# k3s_install_script_sha256:
+#   "v1.xx.y+k3s1": "<sha256>"
 
 # Optional. Where to save the cluster's admin credentials on the workstation.
 # Every run overwrites this file: change it if you use other clusters.

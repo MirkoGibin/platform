@@ -104,7 +104,7 @@ Every playbook run overwrites this file. If you use other clusters in the future
 **Role `k3s`**
 - installs the version pinned in `ansible/roles/k3s/defaults/main.yml`, unless your configuration sets another;
 - the `k3s_server` group acts as server, the `k3s_agent` group joins the cluster;
-- to upgrade k3s, change the version and run the playbook again.
+- to upgrade k3s, change the version, add the sha256 of its install script (the defaults file says how) and run the playbook again.
 
 ## Add a node
 

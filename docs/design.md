@@ -58,7 +58,7 @@ The SSH settings file on the node, `10-scp.conf`, has an older name, kept to avo
 
 ## 5. The cluster (role `k3s`)
 
-- k3s is installed with the official install script at the version pinned in `k3s_version`. A run installs or upgrades k3s only when the installed version differs, so upgrading means changing the version and running the playbook.
+- k3s is installed at the version pinned in `k3s_version`, with the official install script of that same version, taken from the k3s repository and checked against the sha256 in `k3s_install_script_sha256`. A run installs or upgrades k3s only when the installed version differs, so upgrading means changing the version, adding the sha256 of its script and running the playbook. A version without a sha256 stops the run before k3s is touched.
 - The server's certificate also covers the node's address, and the server's kubeconfig is readable by root only.
 - The playbook copies the admin kubeconfig to the workstation (`k3s_kubeconfig_path`, mode 0600), pointing at the node's address instead of `127.0.0.1`.
 - Agent nodes join with the server's token, read from the server at run time and never written to the workstation. The install task does not log it.
