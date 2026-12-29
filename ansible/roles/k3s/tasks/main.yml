@@ -6,11 +6,15 @@
       k3s_version is not valid. Format: v1.xx.y+k3s1, chosen from
       https://github.com/k3s-io/k3s/releases
 
+# From the tag of k3s_version, not from get.k3s.io, which always serves the
+# latest script. "force" compares the content: without it a file on the node
+# newer than the one of the tag could be kept.
 - name: Download the k3s install script
   ansible.builtin.get_url:
-    url: https://get.k3s.io
+    url: 'https://raw.githubusercontent.com/k3s-io/k3s/{{ k3s_version | urlencode }}/install.sh'
     dest: /usr/local/bin/k3s-install.sh
     mode: '0755'
+    force: true
 
 - name: Read the installed k3s version
   ansible.builtin.command: k3s --version
