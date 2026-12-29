@@ -6,15 +6,23 @@
       k3s_version is not valid. Format: v1.xx.y+k3s1, chosen from
       https://github.com/k3s-io/k3s/releases
 
+- name: Check that the install script of this version has a checksum
+  ansible.builtin.assert:
+    that:
+      - k3s_install_script_sha256[k3s_version] | default('') is match('^[0-9a-f]{64}$')
+    fail_msg: >-
+      k3s_install_script_sha256 has no valid sha256 for {{ k3s_version }}.
+      How to get it: ansible/roles/k3s/defaults/main.yml
+
 # From the tag of k3s_version, not from get.k3s.io, which always serves the
-# latest script. "force" compares the content: without it a file on the node
-# newer than the one of the tag could be kept.
+# latest script. The script runs as root: the checksum refuses any other content,
+# and replaces the file on the node when it differs.
 - name: Download the k3s install script
   ansible.builtin.get_url:
     url: 'https://raw.githubusercontent.com/k3s-io/k3s/{{ k3s_version | urlencode }}/install.sh'
     dest: /usr/local/bin/k3s-install.sh
     mode: '0755'
-    force: true
+    checksum: 'sha256:{{ k3s_install_script_sha256[k3s_version] }}'
 
 - name: Read the installed k3s version
   ansible.builtin.command: k3s --version
