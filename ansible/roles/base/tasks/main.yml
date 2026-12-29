@@ -95,8 +95,8 @@
     rule: allow
     src: '{{ item }}'
   loop:
-    - '{{ k3s_pod_cidr }}'
-    - '{{ k3s_service_cidr }}'
+    - '{{ base_pod_cidr }}'
+    - '{{ base_service_cidr }}'
 
 - name: Firewall - enable, blocking all other incoming traffic
   community.general.ufw:

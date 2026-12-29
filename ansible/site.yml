@@ -1,7 +1,34 @@
 # Brings every machine in the inventory to the described state. It can be run
 # again at any time: it only redoes what is not already in place.
 #
-#   ansible-playbook -i inventory.yml site.yml -K
+#   ansible-playbook -i <your configuration folder> site.yml -K
+#
+# The configuration is a copy of inventory.example/, kept outside the
+# repository.
+
+- name: Check the configuration
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Stop if a required value is missing
+      ansible.builtin.assert:
+        that:
+          - groups['k3s_server'] | default([]) | length == 1
+          - lan_cidr is defined
+          - lan_cidr is match('^[0-9.]+/[0-9]+$')
+          - systems is defined
+          - systems is sequence and systems is not string and systems is not mapping
+        fail_msg: >-
+          Incomplete configuration. It needs exactly one machine in k3s_server,
+          lan_cidr (the home network, for example 10.0.0.0/24) and systems (a
+          list of names, [] for none). See ansible/inventory.example/.
+
+    - name: Stop if the home network is still the example one (avoids locking yourself out)
+      ansible.builtin.assert:
+        that: not lan_cidr.startswith('192.0.2.')
+        fail_msg: >-
+          lan_cidr still has the value of the example. Set it to your home
+          network, or the firewall would cut you off from the node.
 
 - name: Base machine configuration
   hosts: all

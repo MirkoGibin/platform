@@ -1,6 +1,6 @@
 # ADR-0001: One cluster for several systems
 
-- **Status**: Accepted
+- **Status**: Accepted; where the list of systems lives is changed by [ADR-0005](0005-configuration-outside-the-repository.md)
 - **Date**: 2026-11-02
 
 ## Context

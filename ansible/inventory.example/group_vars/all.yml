@@ -1,0 +1,19 @@
+# The settings of one installation. All values here are fictional.
+
+# Required. The home network: SSH, the Kubernetes API and Ingress are reachable
+# only from here. A wrong value locks you out of the node.
+lan_cidr: "192.0.2.0/24"
+
+# Required. The hosted systems: each gets an isolated namespace with this name.
+# Use [] for none. Removing a name does not delete its namespace.
+systems:
+  - system-a
+  - system-b
+
+# Optional. The k3s version, the same on every node. The default is the version
+# this repository was last checked with (ansible/roles/k3s/defaults/main.yml).
+# k3s_version: "v1.xx.y+k3s1"
+
+# Optional. Where to save the cluster's admin credentials on the workstation.
+# Every run overwrites this file: change it if you use other clusters.
+# k3s_kubeconfig_path: "{{ lookup('ansible.builtin.env', 'HOME') }}/.kube/config"

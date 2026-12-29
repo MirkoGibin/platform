@@ -4,7 +4,7 @@ How the node and the cluster are set up today. Why they are set up this way is i
 
 ## 1. Goal
 
-`platform` describes the node and the k3s cluster and brings them to the described state. It gives each hosted system, or tenant, an isolated namespace. All it knows about a system is its name: decisions, manifests, secrets and data of a system live in that system's repository ([ADR-0001](adr/0001-multi-system-cluster.md)). What a system can expect from the cluster, and what it must do in return, is in [`tenants.md`](tenants.md).
+`platform` describes the node and the k3s cluster and brings them to the described state. It gives each hosted system, or tenant, an isolated namespace. All it knows about a system is its name: decisions, manifests, secrets and data of a system live in that system's repository ([ADR-0001](adr/0001-multi-system-cluster.md)). The names, like every value of a real installation, come from a configuration kept outside this repository ([ADR-0005](adr/0005-configuration-outside-the-repository.md)). What a system can expect from the cluster, and what it must do in return, is in [`tenants.md`](tenants.md).
 
 ## 2. Overview
 
@@ -12,24 +12,33 @@ How the node and the cluster are set up today. Why they are set up this way is i
 workstation (any Linux machine)                home network only
   ansible-playbook site.yml  ── SSH ──►  node (Ubuntu Server, k3s server)
   kubectl                    ── 6443 ─►    ├── kube-system: Traefik, CoreDNS, local-path, metrics-server
-                                           ├── are-you-late   (namespace + isolate-namespace)
-                                           └── scp            (namespace + isolate-namespace)
+                                           ├── <system-a>     (namespace + isolate-namespace)
+                                           └── <system-b>     (namespace + isolate-namespace)
 ```
 
 There is one node, which is both the k3s server and the only place where workloads run. The playbook runs from the workstation and reaches the node over SSH. `kubectl` uses the admin kubeconfig that the playbook saves on the workstation.
 
 ## 3. The playbook
 
-`ansible/site.yml` runs four plays, in this order:
+`ansible/site.yml` runs five plays, in this order:
 
 | Play | Hosts | Role |
 |---|---|---|
+| Check the configuration | all | none: it stops when a required value is missing, before connecting to a node |
 | Base machine configuration | all | `base` |
 | Server node - k3s | `k3s_server` | `k3s`, as server |
 | Agent nodes - k3s | `k3s_agent` (none today) | `k3s`, as agent |
 | Namespaces of the hosted systems | `k3s_server` | `namespaces` |
 
-The machines are listed in `ansible/inventory.yml`; the settings are in `ansible/group_vars/all.yml`; the collections the playbook needs are in `ansible/requirements.yml`. Every run brings the node back to the described state and changes nothing when it is already there. Tasks that need k3s installed are skipped under `--check`, so a dry run works on any node.
+The values come from three places:
+
+| Where | What |
+|---|---|
+| Configuration of the installation, a folder outside the repository copied from `ansible/inventory.example/` | machines, login user, home network range (`lan_cidr`), hosted systems (`systems`); it can also override the defaults |
+| `ansible/roles/k3s/defaults/` | k3s version, where the kubeconfig is saved |
+| `ansible/roles/base/vars/` | the internal networks of k3s: constants, not settings |
+
+None of them holds a secret. SSH keys, the `sudo` password, the kubeconfig and the k3s join token stay on the machines, and each system creates its own Kubernetes Secrets. The collections the playbook needs are in `ansible/requirements.yml`. Every run brings the node back to the described state and changes nothing when it is already there. Tasks that need k3s installed are skipped under `--check`, so a dry run works on any node.
 
 The SSH settings file on the node, `10-scp.conf`, has an older name, kept to avoid a change with no benefit.
 
@@ -51,13 +60,13 @@ The SSH settings file on the node, `10-scp.conf`, has an older name, kept to avo
 
 - k3s is installed with the official install script at the version pinned in `k3s_version`. A run installs or upgrades k3s only when the installed version differs, so upgrading means changing the version and running the playbook.
 - The server's certificate also covers the node's address, and the server's kubeconfig is readable by root only.
-- The playbook copies the admin kubeconfig to the workstation (`kubeconfig_path`, mode 0600), pointing at the node's address instead of `127.0.0.1`.
+- The playbook copies the admin kubeconfig to the workstation (`k3s_kubeconfig_path`, mode 0600), pointing at the node's address instead of `127.0.0.1`.
 - Agent nodes join with the server's token, read from the server at run time and never written to the workstation. The install task does not log it.
 - k3s brings Traefik as Ingress controller, `local-path` as default storage class (volumes are directories on the node's disk, deleted with their claim), CoreDNS and metrics-server. They run with their k3s defaults.
 
 ## 6. Tenants (role `namespaces`)
 
-The `systems` list in `group_vars/all.yml` holds the tenants' names. For each name, the role applies on the server node, with `k3s kubectl apply` and the manifest on stdin:
+The `systems` list in the configuration holds the tenants' names. For each name, the role applies on the server node, with `k3s kubectl apply` and the manifest on stdin:
 
 - the Namespace with that name;
 - the NetworkPolicy `isolate-namespace`: all pods of the namespace accept ingress only from the same namespace and from `kube-system`. Egress is not limited ([ADR-0003](adr/0003-namespace-isolation-on-ingress-only.md)).
@@ -68,16 +77,16 @@ Running the manifest through `kubectl` on the node needs no Kubernetes libraries
 
 The rules for tenants are a convention while there is one admin kubeconfig. The direction to enforce them is Argo CD, with one project per system ([ADR-0002](adr/0002-gitops-direction.md)), which is not installed yet.
 
-## 7. Changes and status
+## 7. Changes
 
-A change reaches the node in two steps: it merges to `main` through a pull request, then the owner runs the playbook from the workstation, because the cluster API and SSH are reachable from the home network only. The "Status" table in the README records the k3s version, the date of the last playbook run and the namespaces present. It does not describe what runs inside the namespaces. Work still to do lives in this repository's issues.
+A change reaches the node in two steps: it merges to `main` through a pull request, then the owner runs the playbook from the workstation, because the cluster API and SSH are reachable from the home network only. Work still to do lives in this repository's issues.
 
 ## 8. Verification
 
 | What | How |
 |---|---|
 | Syntax and style | the `lint` check on every pull request: `ansible-lint`, which includes the playbook syntax check, and `shellcheck` |
-| What a run would change | `ansible-playbook -i inventory.yml site.yml -K --check --diff`, by the owner |
+| What a run would change | `ansible-playbook -i <configuration folder> site.yml -K --check --diff`, by the owner |
 | Idempotence | a second real run reports `changed=0` |
 | Isolation and egress | `tests/check-tenancy.sh <namespace-a> <namespace-b>`: a pod in A reaches a server in A, a pod in B does not, and a pod in A completes an HTTPS request to the internet. Its pods are removed on exit |
 
